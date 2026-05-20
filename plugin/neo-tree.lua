@@ -16,6 +16,13 @@ require("neo-tree").setup({
     { event = events.FILE_MOVED, handler = on_move },
     { event = events.FILE_RENAMED, handler = on_move },
   },
+  filesystem = {
+    filtered_items = {
+      visible = false,
+      hide_dotfiles = false,
+      hide_gitignored = true,
+    },
+  },
   window = {
     mappings = {
       ["h"] = "close_node",
