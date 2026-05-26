@@ -10,3 +10,13 @@ vim.api.nvim_create_autocmd("PackChanged", {
   end,
 })
 vim.pack.add({ { src = "https://github.com/nvim-treesitter/nvim-treesitter" } })
+
+require("nvim-treesitter").install({ "kotlin" })
+
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = { "kotlin" },
+  callback = function()
+    pcall(vim.treesitter.start)
+    vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+  end,
+})

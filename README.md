@@ -64,12 +64,13 @@ Each plugin file is self-contained: package registration, setup, and keymaps liv
 
 ## LSP Servers
 
-All installed via mise (not mason):
+Installed via mise (not mason), except where noted:
 
 - **lua_ls** — Lua
 - **ty** + **ruff** — Python
 - **gopls** — Go
 - **rust-analyzer** — Rust
+- **kotlin-lsp** — Kotlin (installed via homebrew cask: `brew install --cask kotlin-lsp`)
 - **jsonls** — JSON
 - **cssls** — CSS
 - **clangd** — C/C++

@@ -9,6 +9,7 @@ local servers = {
   "ty",
   "gopls",
   "rust-analyzer",
+  "kotlin-lsp",
   "ruff",
   "jsonls",
   "cssls",
