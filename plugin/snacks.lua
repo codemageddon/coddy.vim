@@ -14,6 +14,11 @@ require("snacks").setup({
       border = true,
       width = 80,
     },
+    codex = {
+      position = "right",
+      border = true,
+      width = 80,
+    },
     ralphex = {
       position = "bottom",
       border = true,
