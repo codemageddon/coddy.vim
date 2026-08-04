@@ -5,7 +5,6 @@ vim.pack.add({ {
 } })
 require("catppuccin").setup({
   integrations = {
-    neotree = true,
     blink_cmp = {
       style = "bordered",
     },

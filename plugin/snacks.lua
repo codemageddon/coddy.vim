@@ -1,6 +1,70 @@
-vim.pack.add({ { src = "https://github.com/folke/snacks.nvim" } })
+vim.pack.add({
+  { src = "https://github.com/folke/snacks.nvim" },
+  "https://github.com/nvim-tree/nvim-web-devicons",
+})
+
+-- Copy a path derived from the explorer item under the cursor.
+local function copy_path(_, item)
+  if not item or not item.file then
+    vim.notify("No node selected.", vim.log.levels.WARN)
+    return
+  end
+
+  if vim.fn.has("clipboard") == 0 then
+    vim.notify("System clipboard is not available.", vim.log.levels.ERROR)
+    return
+  end
+
+  local modify = vim.fn.fnamemodify
+  local filepath = item.file
+  local filename = modify(filepath, ":t")
+
+  local choices = {
+    { label = "Absolute path", value = modify(filepath, ":p") },
+    { label = "Path relative to CWD", value = modify(filepath, ":.") },
+    { label = "Path relative to HOME", value = modify(filepath, ":~") },
+    { label = "Filename", value = filename },
+    { label = "Filename without extension", value = modify(filename, ":r") },
+    { label = "Extension of the filename", value = modify(filename, ":e") },
+  }
+
+  require("snacks").picker.select(choices, {
+    prompt = "Choose to copy to clipboard:",
+    format_item = function(choice)
+      return string.format("%-30s %s", choice.label, choice.value)
+    end,
+  }, function(choice)
+    if not choice then
+      vim.notify("Copy cancelled.", vim.log.levels.INFO)
+      return
+    end
+
+    vim.fn.setreg("+", choice.value)
+    vim.notify("Copied to clipboard: " .. choice.value)
+  end)
+end
+
 require("snacks").setup({
-  picker = { enabled = true },
+  explorer = { replace_netrw = true },
+  picker = {
+    enabled = true,
+    sources = {
+      explorer = {
+        hidden = true, -- show dotfiles
+        ignored = false, -- hide gitignored files
+        actions = { copy_path = copy_path },
+        win = {
+          list = {
+            keys = {
+              ["Y"] = "copy_path",
+              -- alias for <S-CR>, which not every terminal can send
+              ["w"] = { { "pick_win", "jump" } },
+            },
+          },
+        },
+      },
+    },
+  },
   lazygit = { enabled = true },
   indent = {
     enabled = true,
@@ -27,6 +91,21 @@ require("snacks").setup({
   dashboard = {
     enabled = true,
     preset = {
+      keys = {
+        { icon = " ", key = "f", desc = "Find File", action = ":lua Snacks.dashboard.pick('files')" },
+        { icon = " ", key = "n", desc = "New File", action = ":ene | startinsert" },
+        { icon = " ", key = "g", desc = "Find Text", action = ":lua Snacks.dashboard.pick('live_grep')" },
+        { icon = " ", key = "r", desc = "Recent Files", action = ":lua Snacks.dashboard.pick('oldfiles')" },
+        { icon = "󰉋 ", key = "e", desc = "Explorer", action = ":lua Snacks.explorer()" },
+        {
+          icon = " ",
+          key = "c",
+          desc = "Config",
+          action = ":lua Snacks.dashboard.pick('files', {cwd = vim.fn.stdpath('config')})",
+        },
+        { icon = " ", key = "s", desc = "Restore Session", section = "session" },
+        { icon = " ", key = "q", desc = "Quit", action = ":qa" },
+      },
       header = [[
  ██████╗ ██████╗ ██████╗ ██████╗ ██╗   ██╗   ██╗   ██╗██╗███╗   ███╗
 ██╔════╝██╔═══██╗██╔══██╗██╔══██╗╚██╗ ██╔╝   ██║   ██║██║████╗ ████║
@@ -54,6 +133,10 @@ require("snacks").setup({
     },
   },
 })
+
+vim.keymap.set("n", "<leader>e", function()
+  Snacks.explorer()
+end, { desc = "Explorer" })
 
 if vim.fn.executable("lazygit") == 1 then
   vim.keymap.set("n", "<leader>gg", function()

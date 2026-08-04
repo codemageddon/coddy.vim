@@ -9,6 +9,7 @@ Personal Neovim configuration using the built-in `vim.pack` package manager.
 - [Nerd Font](https://www.nerdfonts.com/) for icons
 - [lazygit](https://github.com/jesseduffield/lazygit) (optional, for git UI)
 - [fzf](https://github.com/junegunn/fzf) (for fuzzy finding)
+- `trash` or `gio` (optional, so explorer deletes go to the system trash instead of being permanent)
 
 ## Usage
 
@@ -30,10 +31,8 @@ plugin/
   conform.lua         Formatting (stylua, ruff, gofumpt, rustfmt, etc.)
   fzf-lua.lua         Fuzzy finder
   lsp.lua             LSP server configs
-  lsp-file-operations.lua  LSP file rename/move/delete hooks for neo-tree
   lualine.lua         Statusline
-  neo-tree.lua        File explorer
-  snacks.lua          Picker, lazygit, indent, dashboard
+  snacks.lua          Picker, file explorer, lazygit, indent, dashboard
   treesitter.lua      Syntax highlighting
   trouble.lua         Diagnostics list
   which-key.lua       Keybinding hints
@@ -54,9 +53,8 @@ Each plugin file is self-contained: package registration, setup, and keymaps liv
 | [codereview.nvim](https://github.com/afewyards/codereview.nvim) | Code review |
 | [conform.nvim](https://github.com/stevearc/conform.nvim) | Formatting |
 | [fzf-lua](https://github.com/ibhagwan/fzf-lua) | Fuzzy finder |
-| [snacks.nvim](https://github.com/folke/snacks.nvim) | Picker, lazygit, indent guides, dashboard |
-| [neo-tree.nvim](https://github.com/nvim-neo-tree/neo-tree.nvim) | File explorer |
-| [nvim-lsp-file-operations](https://github.com/antosha417/nvim-lsp-file-operations) | LSP-aware rename/move/delete in neo-tree |
+| [snacks.nvim](https://github.com/folke/snacks.nvim) | Picker, file explorer, lazygit, indent guides, dashboard |
+| [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) | File icons |
 | [trouble.nvim](https://github.com/folke/trouble.nvim) | Diagnostics |
 | [which-key.nvim](https://github.com/folke/which-key.nvim) | Keybinding hints |
 | [lualine.nvim](https://github.com/nvim-lualine/lualine.nvim) | Statusline |
@@ -94,7 +92,7 @@ Leader key: `Space`
 | `<leader>gg` | Lazygit (git root) |
 | `<leader>gG` | Lazygit (cwd) |
 | `<leader>gb` | Git blame |
-| `<leader>wp` | Pick window |
+| `<leader>wg` | Pick window |
 | `<leader>fb` | Buffers |
 | `<leader>fB` | Buffers (all) |
 | `<leader>cmr` | Code review |
@@ -107,3 +105,24 @@ Leader key: `Space`
 | `gi` | Implementations |
 | `gt` | Type definition |
 | `<leader>cs` | Document symbols |
+
+### File explorer
+
+The Snacks explorer (`<leader>e`) replaces netrw. Inside the tree:
+
+| Key | Action |
+|-----|--------|
+| `l` / `h` | Open / close node |
+| `<S-CR>` or `w` | Open in a window picked via letter hints |
+| `<C-s>` / `<C-v>` / `<C-t>` | Open in split / vsplit / tab |
+| `a` / `d` / `r` | Add / delete (to trash) / rename |
+| `c` / `m` | Copy / move |
+| `y` / `p` | Yank / paste |
+| `Y` | Copy path (menu: absolute, relative, filename, …) |
+| `H` / `I` | Toggle hidden / gitignored files |
+| `o` | Open with system application |
+| `<leader>/` | Grep in the current directory |
+| `]g` / `[g` | Next / previous git change |
+| `]d` / `[d` | Next / previous diagnostic |
+
+Rename and move notify LSP servers (`workspace/willRenameFiles`), so imports are updated automatically.

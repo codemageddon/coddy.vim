@@ -17,16 +17,16 @@ Config is split across `init.lua` and `plugin/` directory. Neovim auto-sources a
   - `blame.lua` — git blame toggle.
   - `codereview.lua` — code review integration (depends on plenary).
   - `lsp.lua` — all `vim.lsp.enable()` calls. LSP tools are installed via mise, not mason.
-  - `snacks.lua` — picker, lazygit, indent, dashboard. Also has `LspAttach` autocmd for LSP navigation keymaps via Snacks picker.
-  - `neo-tree.lua` — includes dependency plugins (plenary, nui, devicons) in a single `vim.pack.add()` call, plus snacks rename integration.
-  - `lsp-file-operations.lua` — `antosha417/nvim-lsp-file-operations`, hooks neo-tree rename/move/delete events into LSP `workspace/willRenameFiles` etc. so imports update automatically.
-  - `window-picker.lua` — `s1n7ax/nvim-window-picker`, `<leader>wp` to jump to a picked window.
+  - `snacks.lua` — picker, explorer, lazygit, indent, dashboard. Also declares `nvim-web-devicons` (used for file icons) and has an `LspAttach` autocmd for LSP navigation keymaps via Snacks picker.
+  - `window-picker.lua` — `s1n7ax/nvim-window-picker`, `<leader>wg` to jump to a picked window.
 
 ## Key conventions
 
 - `vim.pack.add()` accepts either an array of spec objects `vim.pack.add({ { src = "..." } })` or plain URL strings `vim.pack.add({ "https://..." })`. Use spec objects when extra fields are needed (e.g. `version`).
 - Lock file: `nvim-pack-lock.json`.
 - `vim.g.start_time` is set in `init.lua` and read by `plugin/snacks.lua` for the dashboard startup timer.
+- The file tree is the Snacks explorer (`<leader>e`), configured under `picker.sources.explorer` in `plugin/snacks.lua`. It replaces netrw. `<S-CR>` or `w` opens the item in a window picked via letter hints; `Y` opens a copy-path menu. Rename/move go through `Snacks.rename.rename_file`, so LSP `workspace/willRenameFiles` fires and imports update; create/delete are not LSP-notified.
+- Setting `preset.keys` on the dashboard replaces the default key list rather than merging, so the whole list is spelled out in `plugin/snacks.lua`.
 - Formatting is handled by conform.nvim (not LSP formatting). StyLua for Lua, ruff for Python, goimports+gci+gofumpt+golines for Go, rustfmt for Rust, jq for JSON, prettier for CSS/YAML.
 
 ## Documentation
