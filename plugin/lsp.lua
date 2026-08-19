@@ -8,7 +8,7 @@ local servers = {
   -- "basedpyright",
   "ty",
   "gopls",
-  "rust-analyzer",
+  -- rust-analyzer is managed by rustaceanvim (plugin/rustaceanvim.lua)
   "kotlin-lsp",
   "ruff",
   "jsonls",
@@ -18,14 +18,29 @@ local servers = {
 
 vim.lsp.enable(servers)
 
+-- Only ever stops the servers listed above. rustaceanvim owns rust-analyzer and re-attaches
+-- through its own FileType autocmd, which the `nvim.lsp.enable` group below never fires -- so
+-- stopping it here would leave every Rust buffer clientless for the rest of the session, with the
+-- buffer-local LSP keymaps still mapped and silently returning no results. Use
+-- `:RustAnalyzer restart` for Rust.
 vim.api.nvim_create_user_command("LspRestart", function()
+  local managed = {}
+  for _, name in ipairs(servers) do
+    managed[name] = true
+  end
+
   vim.lsp.enable(servers, false)
   for _, client in ipairs(vim.lsp.get_clients()) do
-    local ok, err = pcall(function()
-      client:stop(true)
-    end)
-    if not ok then
-      vim.notify(("LspRestart: failed to stop %s: %s"):format(client.name, err), vim.log.levels.WARN)
+    if managed[client.name] then
+      local ok, err = pcall(function()
+        client:stop(true)
+      end)
+      if not ok then
+        vim.notify(
+          ("LspRestart: failed to stop %s: %s"):format(client.name, err),
+          vim.log.levels.WARN
+        )
+      end
     end
   end
   vim.defer_fn(function()

@@ -11,7 +11,9 @@ vim.api.nvim_create_autocmd("PackChanged", {
 })
 vim.pack.add({ { src = "https://github.com/nvim-treesitter/nvim-treesitter" } })
 
-require("nvim-treesitter").install({ "kotlin" })
+-- python/go/rust are required by the neotest adapters, which locate tests with
+-- treesitter queries (see plugin/neotest.lua).
+require("nvim-treesitter").install({ "kotlin", "python", "go", "rust" })
 
 vim.api.nvim_create_autocmd("FileType", {
   pattern = { "kotlin" },

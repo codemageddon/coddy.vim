@@ -8,11 +8,11 @@ vim.keymap.set("n", "<leader>wg", function()
   local picked = require("window-picker").pick_window({
     hint = "floating-big-letter",
     filter_rules = {
-	  autoselect_one = false,
+      autoselect_one = false,
       bo = {
-		filetype = { 'notify', 'snacks_notif' },
-		buftype = {},
-	  },
+        filetype = { "notify", "snacks_notif" },
+        buftype = {},
+      },
     },
   })
   if picked then

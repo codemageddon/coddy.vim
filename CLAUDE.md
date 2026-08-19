@@ -14,9 +14,12 @@ Config is split across `init.lua` and `plugin/` directory. Neovim auto-sources a
 - **`lsp/`** — one file per LSP server (e.g. `gopls.lua`, `lua_ls.lua`). Neovim reads these automatically for `vim.lsp.enable()`.
 - **`plugin/`** — one file per plugin, each self-contained: `vim.pack.add()` + `setup()` + keymaps together.
   - `00-catppuccin.lua` — prefixed to load colorscheme first (alphabetical order matters).
+  - `00-rustaceanvim.lua` — Rust LSP + neotest adapter. Prefixed `00-` so it loads before `neotest.lua`, which does `require("rustaceanvim.neotest")`.
   - `blame.lua` — git blame toggle.
   - `codereview.lua` — code review integration (depends on plenary).
+  - `coverage.lua` — `nvim-coverage`, coverage signs and summary.
   - `lsp.lua` — all `vim.lsp.enable()` calls. LSP tools are installed via mise, not mason.
+  - `neotest.lua` — test runner with Python, Go and Rust adapters.
   - `snacks.lua` — picker, explorer, lazygit, indent, dashboard. Also declares `nvim-web-devicons` (used for file icons) and has an `LspAttach` autocmd for LSP navigation keymaps via Snacks picker.
   - `window-picker.lua` — `s1n7ax/nvim-window-picker`, `<leader>wg` to jump to a picked window.
 
@@ -28,6 +31,13 @@ Config is split across `init.lua` and `plugin/` directory. Neovim auto-sources a
 - The file tree is the Snacks explorer (`<leader>e`), configured under `picker.sources.explorer` in `plugin/snacks.lua`. It replaces netrw. `<S-CR>` or `w` opens the item in a window picked via letter hints; `Y` opens a copy-path menu. Rename/move go through `Snacks.rename.rename_file`, so LSP `workspace/willRenameFiles` fires and imports update; create/delete are not LSP-notified.
 - Setting `preset.keys` on the dashboard replaces the default key list rather than merging, so the whole list is spelled out in `plugin/snacks.lua`.
 - Formatting is handled by conform.nvim (not LSP formatting). StyLua for Lua, ruff for Python, goimports+gci+gofumpt+golines for Go, rustfmt for Rust, jq for JSON, prettier for CSS/YAML.
+- **Rust LSP is the one exception to the `lsp/<server>.lua` + `vim.lsp.enable()` pattern.** rustaceanvim starts and owns its own rust-analyzer client, so `rust-analyzer` must stay out of the `servers` list in `plugin/lsp.lua` and there is no `lsp/rust-analyzer.lua`. Adding either back attaches two clients to every Rust buffer. Server settings go in `vim.g.rustaceanvim.server.default_settings`.
+- **`:LspRestart` must only stop clients whose name is in the `servers` list.** It re-attaches by firing `FileType` for the `nvim.lsp.enable` augroup, which rustaceanvim does not use — so stopping rust-analyzer there kills it for the rest of the session. The buffer-local LSP keymaps from the `LspAttach` autocmd in `plugin/snacks.lua` survive the detach, so `gd`/`gr` still fire and report "no results found" instead of erroring, which makes this look like a broken keymap rather than a missing client. Restart Rust with `:RustAnalyzer restart` (buffer-local command from rustaceanvim's `ftplugin/rust.lua`; subcommands are `start`, `stop`, `restart`, `reloadSettings`, `target`, `config` — there is no `status`).
+- When rust-analyzer answers `gd`/`gr` with no results but syntax highlighting and `<leader>cs` still work, the crate graph failed to load — those two are syntactic, everything else needs `cargo metadata` to have succeeded. Check the tail of `~/.local/state/nvim12/lsp.log` for `cargo metadata` failures; a manifest error anywhere in the workspace degrades rust-analyzer to `--no-deps` for the whole session, which also disables `cfg(test)` and makes `#[cfg(test)]` modules look like dead code. After fixing the manifest, reload the workspace or restart the client — rust-analyzer will not recover on its own.
+- Testing is neotest (`<leader>t`), with `neotest-python` (auto-detects pytest and the local venv), `neotest-golang`, and rustaceanvim's bundled adapter. The Rust adapter uses `cargo test` and switches to `cargo nextest run` only when `cargo-nextest` is on PATH.
+- Test discovery needs treesitter parsers for `python`, `go` and `rust` — they are in the `install()` list in `plugin/treesitter.lua`.
+- Coverage is nvim-coverage, which only *parses* a report; it never runs tests. Go works end to end because `plugin/neotest.lua` passes `-coverprofile=coverage.out`. Python needs a `.coverage` file and the `coverage` CLI in the active venv. Rust needs `grcov` (installed via mise) plus an instrumented test run — see README.
+- nvim-coverage treats any stderr output from its coverage command as fatal and loads nothing. If a report silently fails to appear, append `2>/dev/null` to that language's `coverage_command`.
 
 ## Documentation
 
@@ -35,4 +45,4 @@ When changing the configuration (adding/removing plugins, modifying keymaps, cha
 
 ## Formatting
 
-Lua files are formatted with StyLua: `stylua --indent-type Spaces --indent-width 2 --column-width 120`.
+Lua files are formatted with StyLua. Settings live in `stylua.toml` (spaces, indent width 2, column width 100), so just run `stylua .` from the repo root — do not pass overriding flags.

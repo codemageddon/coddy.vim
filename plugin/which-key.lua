@@ -13,6 +13,7 @@ require("which-key").setup({
       { "<leader>gh", group = "hunks" },
       { "<leader>q", group = "quit/session" },
       { "<leader>s", group = "search" },
+      { "<leader>t", group = "test/coverage" },
       { "<leader>u", group = "ui" },
       { "<leader>x", group = "diagnostics/quickfix" },
       { "[", group = "prev" },

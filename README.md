@@ -10,6 +10,7 @@ Personal Neovim configuration using the built-in `vim.pack` package manager.
 - [lazygit](https://github.com/jesseduffield/lazygit) (optional, for git UI)
 - [fzf](https://github.com/junegunn/fzf) (for fuzzy finding)
 - `trash` or `gio` (optional, so explorer deletes go to the system trash instead of being permanent)
+- `grcov` (optional, for Rust coverage: `mise use -g cargo:grcov`)
 
 ## Usage
 
@@ -25,13 +26,16 @@ stylua.toml           StyLua formatter config
 lsp/                  LSP server configurations (one file per server)
 plugin/
   00-catppuccin.lua   Colorscheme (loaded first)
+  00-rustaceanvim.lua Rust LSP + neotest adapter (loads before neotest.lua)
   blame.lua           Git blame
   blink.lua           Completion (LSP-only sources)
   codereview.lua      Code review
   conform.lua         Formatting (stylua, ruff, gofumpt, rustfmt, etc.)
+  coverage.lua        Coverage signs and summary
   fzf-lua.lua         Fuzzy finder
   lsp.lua             LSP server configs
   lualine.lua         Statusline
+  neotest.lua         Test runner (Python, Go, Rust)
   snacks.lua          Picker, file explorer, lazygit, indent, dashboard
   treesitter.lua      Syntax highlighting
   trouble.lua         Diagnostics list
@@ -59,6 +63,11 @@ Each plugin file is self-contained: package registration, setup, and keymaps liv
 | [which-key.nvim](https://github.com/folke/which-key.nvim) | Keybinding hints |
 | [lualine.nvim](https://github.com/nvim-lualine/lualine.nvim) | Statusline |
 | [nvim-window-picker](https://github.com/s1n7ax/nvim-window-picker) | Window picker |
+| [neotest](https://github.com/nvim-neotest/neotest) | Test runner |
+| [neotest-python](https://github.com/nvim-neotest/neotest-python) | Python test adapter |
+| [neotest-golang](https://github.com/fredrikaverpil/neotest-golang) | Go test adapter |
+| [rustaceanvim](https://github.com/mrcjkb/rustaceanvim) | Rust LSP + test adapter |
+| [nvim-coverage](https://github.com/andythigpen/nvim-coverage) | Coverage signs and summary |
 
 ## LSP Servers
 
@@ -67,7 +76,7 @@ Installed via mise (not mason), except where noted:
 - **lua_ls** — Lua
 - **ty** + **ruff** — Python
 - **gopls** — Go
-- **rust-analyzer** — Rust
+- **rust-analyzer** — Rust (started by [rustaceanvim](https://github.com/mrcjkb/rustaceanvim), *not* `vim.lsp.enable`, so it has no `lsp/` file)
 - **kotlin-lsp** — Kotlin (installed via homebrew cask: `brew install --cask kotlin-lsp`)
 - **jsonls** — JSON
 - **cssls** — CSS
@@ -75,6 +84,16 @@ Installed via mise (not mason), except where noted:
 - **gitlab-ci-ls** — GitLab CI
 - **jazz-lsp** — Jazz
 - **tsp-server** — TypeSpec
+
+`:LspRestart` restarts the servers in the list above. It deliberately leaves rust-analyzer alone,
+since rustaceanvim owns that client — restart Rust with `:RustAnalyzer restart` instead.
+
+If `gd` / `gr` suddenly report "no results found" in a Rust buffer while syntax highlighting still
+works, rust-analyzer has no crate graph for the file. Either no client is attached
+(`:lua =vim.lsp.get_clients({ bufnr = 0 })` returns an empty list → `:RustAnalyzer start`), or
+`cargo metadata` failed — check `~/.local/state/nvim12/lsp.log`, fix the offending manifest, then
+restart the client. A `cargo metadata` failure also switches off `cfg(test)`, which makes
+`#[cfg(test)]` modules appear dead.
 
 ## Key Bindings
 
@@ -105,6 +124,46 @@ Leader key: `Space`
 | `gi` | Implementations |
 | `gt` | Type definition |
 | `<leader>cs` | Document symbols |
+
+## Testing and coverage
+
+[neotest](https://github.com/nvim-neotest/neotest) runs tests; [nvim-coverage](https://github.com/andythigpen/nvim-coverage) displays coverage in the sign column. Both live under `<leader>t`.
+
+| Key | Action |
+|-----|--------|
+| `<leader>tt` | Run nearest test |
+| `<leader>tf` | Run tests in file |
+| `<leader>ta` | Run all tests |
+| `<leader>tl` | Run last test |
+| `<leader>ts` | Toggle test summary sidebar |
+| `<leader>to` | Show test output |
+| `<leader>tO` | Toggle output panel |
+| `<leader>tS` | Stop test run |
+| `<leader>tw` | Toggle watch mode for the file |
+| `<leader>tc` | Toggle coverage signs |
+| `<leader>tC` | Coverage summary |
+| `<leader>tL` | Load coverage report |
+
+Adapters: `neotest-python` (infers the interpreter from a local venv / Pipenv / Poetry config, uses pytest when available), `neotest-golang`, and rustaceanvim's bundled adapter (discovers tests via rust-analyzer runnables, runs `cargo test` — or `cargo nextest run` if `cargo-nextest` happens to be installed).
+
+Test discovery needs the `python`, `go` and `rust` treesitter parsers, which `plugin/treesitter.lua` installs.
+
+### Generating coverage reports
+
+nvim-coverage only *parses* a report — it never runs your tests. Produce one first, then `<leader>tL`:
+
+```sh
+# Go — neotest already passes -coverprofile, so any <leader>t run is enough.
+go test -coverprofile=coverage.out ./...
+
+# Python — needs the `coverage` CLI in the active venv.
+coverage run -m pytest
+
+# Rust — needs grcov (mise use -g cargo:grcov) and an instrumented run.
+RUSTFLAGS="-C instrument-coverage" LLVM_PROFILE_FILE="target/coverage/%p-%m.profraw" cargo test
+```
+
+If a report silently fails to load, it is usually because the coverage command wrote to stderr — nvim-coverage treats *any* stderr output as fatal. Appending `2>/dev/null` to that language's `coverage_command` in `plugin/coverage.lua` works around it.
 
 ### File explorer
 

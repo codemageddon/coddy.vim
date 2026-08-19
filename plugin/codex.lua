@@ -43,4 +43,3 @@ function Codex.open(opts)
 end
 
 Codex.setup()
-

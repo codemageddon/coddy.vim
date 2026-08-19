@@ -1,8 +1,10 @@
-vim.pack.add({ {
-  src = "https://github.com/catppuccin/nvim",
-  name = "catppuccin",
-  version = vim.version.range("^1.11"),
-} })
+vim.pack.add({
+  {
+    src = "https://github.com/catppuccin/nvim",
+    name = "catppuccin",
+    version = vim.version.range("^1.11"),
+  },
+})
 require("catppuccin").setup({
   integrations = {
     blink_cmp = {
