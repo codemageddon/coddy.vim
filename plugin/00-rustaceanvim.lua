@@ -30,6 +30,17 @@ vim.g.rustaceanvim = {
         diagnostics = {
           enable = true,
         },
+        -- Without this, anything behind a non-default feature is `inactive_code`
+        -- -- a HINT tagged `Unnecessary`, which Neovim renders grayed out via
+        -- DiagnosticUnnecessary, with no completion or goto inside it. Enabling
+        -- every feature makes that code active instead of merely un-grayed.
+        --
+        -- `check.features` inherits this, so clippy also runs --all-features.
+        -- The tradeoff is crates with mutually exclusive features, which fail to
+        -- build with --all-features; clippy is the real gate for those.
+        cargo = {
+          features = "all",
+        },
       },
     },
   },

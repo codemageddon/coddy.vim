@@ -95,6 +95,28 @@ Installed via mise (not mason), except where noted:
 `:LspRestart` restarts the servers in the list above. It deliberately leaves rust-analyzer alone,
 since rustaceanvim owns that client — restart Rust with `:RustAnalyzer restart` instead.
 
+### Feature-gated Rust code
+
+rust-analyzer runs with `cargo.features = "all"` (set in `plugin/00-rustaceanvim.lua`). Without it,
+anything behind a non-default feature — `#[cfg(feature = "integration-tests")]` and friends — is
+reported as `inactive_code`, a hint tagged `Unnecessary` that Neovim renders grayed out, with no
+completion or goto-definition inside it. Enabling all features makes that code genuinely active
+rather than just un-grayed.
+
+Two things worth knowing if you ever revisit this:
+
+- Suppressing the hint instead (`diagnostics.disabled`) hides the gray but leaves the code inactive,
+  so you still get no IDE services there. The published code is `inactive_code` with an
+  **underscore** — the commonly cited `"inactive-code"` is silently a no-op.
+- A file starting with an inner `#![cfg(...)]` that is false reports `unlinked-file` rather than
+  graying, because the module drops out of the crate graph altogether.
+
+The cost is crates whose features are mutually exclusive and cannot build under `--all-features`;
+clippy is the gate for those. `check.features` is left unset, which per the rust-analyzer schema
+means it inherits `cargo.features`, so clippy runs pick up `--all-features` as well.
+
+Changing these settings requires `:RustAnalyzer restart`.
+
 If `gd` / `gr` suddenly report "no results found" in a Rust buffer while syntax highlighting still
 works, rust-analyzer has no crate graph for the file. Either no client is attached
 (`:lua =vim.lsp.get_clients({ bufnr = 0 })` returns an empty list → `:RustAnalyzer start`), or
