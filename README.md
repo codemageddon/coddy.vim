@@ -11,6 +11,7 @@ Personal Neovim configuration using the built-in `vim.pack` package manager.
 - [fzf](https://github.com/junegunn/fzf) (for fuzzy finding)
 - `trash` or `gio` (optional, so explorer deletes go to the system trash instead of being permanent)
 - `grcov` (optional, for Rust coverage: `mise use -g cargo:grcov`)
+- Debug adapters (optional, per language — see [Debugging](#debugging)): `codelldb` for Rust, `dlv` for Go, `debugpy` for Python (installed once globally, not per project)
 
 ## Usage
 
@@ -26,12 +27,13 @@ stylua.toml           StyLua formatter config
 lsp/                  LSP server configurations (one file per server)
 plugin/
   00-catppuccin.lua   Colorscheme (loaded first)
-  00-rustaceanvim.lua Rust LSP + neotest adapter (loads before neotest.lua)
+  00-rustaceanvim.lua Rust LSP + neotest adapter + codelldb DAP adapter
   blame.lua           Git blame
   blink.lua           Completion (LSP-only sources)
   codereview.lua      Code review
   conform.lua         Formatting (stylua, ruff, gofumpt, rustfmt, etc.)
   coverage.lua        Coverage signs and summary
+  dap.lua             Debugger (nvim-dap + UI, Go and Python adapters)
   fzf-lua.lua         Fuzzy finder
   lsp.lua             LSP server configs
   lualine.lua         Statusline
@@ -68,6 +70,11 @@ Each plugin file is self-contained: package registration, setup, and keymaps liv
 | [neotest-golang](https://github.com/fredrikaverpil/neotest-golang) | Go test adapter |
 | [rustaceanvim](https://github.com/mrcjkb/rustaceanvim) | Rust LSP + test adapter |
 | [nvim-coverage](https://github.com/andythigpen/nvim-coverage) | Coverage signs and summary |
+| [nvim-dap](https://github.com/mfussenegger/nvim-dap) | Debug Adapter Protocol client |
+| [nvim-dap-ui](https://github.com/rcarriga/nvim-dap-ui) | Debugger panels (scopes, stacks, breakpoints, watches) |
+| [nvim-dap-virtual-text](https://github.com/theHamsta/nvim-dap-virtual-text) | Inline variable values while debugging |
+| [nvim-dap-go](https://github.com/leoluz/nvim-dap-go) | Go debug adapter (Delve) |
+| [nvim-dap-python](https://github.com/mfussenegger/nvim-dap-python) | Python debug adapter (debugpy) |
 
 ## LSP Servers
 
@@ -140,6 +147,7 @@ Leader key: `Space`
 | `<leader>tO` | Toggle output panel |
 | `<leader>tS` | Stop test run |
 | `<leader>tw` | Toggle watch mode for the file |
+| `<leader>td` | Debug nearest test (via nvim-dap) |
 | `<leader>tc` | Toggle coverage signs |
 | `<leader>tC` | Coverage summary |
 | `<leader>tL` | Load coverage report |
@@ -165,7 +173,74 @@ RUSTFLAGS="-C instrument-coverage" LLVM_PROFILE_FILE="target/coverage/%p-%m.prof
 
 If a report silently fails to load, it is usually because the coverage command wrote to stderr — nvim-coverage treats *any* stderr output as fatal. Appending `2>/dev/null` to that language's `coverage_command` in `plugin/coverage.lua` works around it.
 
-### File explorer
+## Debugging
+
+[nvim-dap](https://github.com/mfussenegger/nvim-dap) drives the debug session, with
+[nvim-dap-ui](https://github.com/rcarriga/nvim-dap-ui) panels and inline variable values from
+[nvim-dap-virtual-text](https://github.com/theHamsta/nvim-dap-virtual-text). The panels open
+automatically when a session starts and close when it ends. Everything lives under `<leader>d`.
+
+| Key | Action |
+|-----|--------|
+| `<leader>db` | Toggle breakpoint |
+| `<leader>dB` | Conditional breakpoint (prompts for the condition) |
+| `<leader>dc` | Continue / start a session |
+| `<leader>dC` | Run to cursor |
+| `<leader>di` | Step into |
+| `<leader>do` | Step over |
+| `<leader>dO` | Step out |
+| `<leader>dt` | Terminate session |
+| `<leader>dl` | Run last configuration |
+| `<leader>dr` | Toggle REPL |
+| `<leader>du` | Toggle debug UI |
+| `<leader>de` | Eval expression (normal and visual) |
+| `<leader>dR` | Rust debuggables (`:RustLsp debuggables`, Rust buffers only) |
+
+`<leader>td` debugs the test under the cursor through neotest, which hands the run to nvim-dap
+using the same adapters.
+
+### Debug adapters
+
+Like the LSP servers, adapters come from the system rather than mason, and are resolved at runtime
+rather than hardcoded — so a missing one only breaks that language.
+
+```sh
+# Rust — codelldb. plugin/00-rustaceanvim.lua derives both the binary and the
+# matching liblldb from wherever `codelldb` resolves to on PATH.
+brew install codelldb
+
+# Go — Delve. nvim-dap-go shells out to `dlv dap`.
+mise use -g go:github.com/go-delve/delve/cmd/dlv
+
+# Python — debugpy, installed once globally. It does NOT go in the project
+# venv: the shim only runs the adapter process.
+mise use -g pipx:debugpy
+```
+
+Rust is the exception to the "one file per plugin" layout: because rustaceanvim owns its own DAP
+setup, the codelldb adapter is configured in `plugin/00-rustaceanvim.lua` under
+`vim.g.rustaceanvim.dap.adapter`, not in `plugin/dap.lua`. Start a Rust session with `<leader>dR`,
+which lists cargo targets and tests as launch configurations.
+
+For Python there are two interpreters, and it is worth keeping them apart. The `debugpy-adapter`
+shim runs the **adapter** process, and one global install serves every project. The interpreter that
+runs **your code** is chosen separately, per session, by nvim-dap-python: `$VIRTUAL_ENV`, then
+`$CONDA_PREFIX`, then the first `venv`, `.venv`, `env` or `.env` directory found walking up from the
+file. Only debugpy itself is injected into that interpreter, so your imports still resolve from the
+project venv and the global site-packages never lands on the debuggee's `sys.path` — a global
+debugpy on one Python version debugs a project on another just fine.
+
+The exception is a project whose venv lives outside the tree (Poetry, PDM): nothing matches, and
+debugpy quietly falls back to the adapter's own interpreter, so project imports fail. Either
+activate the venv before launching Neovim, or set a resolver in `plugin/dap.lua`:
+
+```lua
+require("dap-python").resolve_python = function()
+  return vim.fn.trim(vim.fn.system("poetry env info -e"))
+end
+```
+
+## File explorer
 
 The Snacks explorer (`<leader>e`) replaces netrw. Inside the tree:
 

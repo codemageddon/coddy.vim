@@ -15,6 +15,8 @@ require("neotest").setup({
     -- looks for it (see lang.go.coverage_file in plugin/coverage.lua).
     require("neotest-golang")({
       go_test_args = { "-v", "-race", "-count=1", "-coverprofile=coverage.out" },
+      -- Route the "dap" strategy through nvim-dap-go (see plugin/dap.lua).
+      dap_go_enabled = true,
     }),
     -- Discovers tests via rust-analyzer runnables, runs them with `cargo test`
     -- (or cargo-nextest, if it is installed).
@@ -53,3 +55,6 @@ end, { desc = "Stop test run" })
 vim.keymap.set("n", "<leader>tw", function()
   neotest().watch.toggle(vim.fn.expand("%"))
 end, { desc = "Toggle test watch" })
+vim.keymap.set("n", "<leader>td", function()
+  neotest().run.run({ strategy = "dap" })
+end, { desc = "Debug nearest test" })

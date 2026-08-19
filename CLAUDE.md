@@ -14,10 +14,11 @@ Config is split across `init.lua` and `plugin/` directory. Neovim auto-sources a
 - **`lsp/`** — one file per LSP server (e.g. `gopls.lua`, `lua_ls.lua`). Neovim reads these automatically for `vim.lsp.enable()`.
 - **`plugin/`** — one file per plugin, each self-contained: `vim.pack.add()` + `setup()` + keymaps together.
   - `00-catppuccin.lua` — prefixed to load colorscheme first (alphabetical order matters).
-  - `00-rustaceanvim.lua` — Rust LSP + neotest adapter. Prefixed `00-` so it loads before `neotest.lua`, which does `require("rustaceanvim.neotest")`.
+  - `00-rustaceanvim.lua` — Rust LSP + neotest adapter + the codelldb DAP adapter. Prefixed `00-` so it loads before `neotest.lua`, which does `require("rustaceanvim.neotest")`.
   - `blame.lua` — git blame toggle.
   - `codereview.lua` — code review integration (depends on plenary).
   - `coverage.lua` — `nvim-coverage`, coverage signs and summary.
+  - `dap.lua` — `nvim-dap` + `nvim-dap-ui` + `nvim-dap-virtual-text`, plus the Go (`nvim-dap-go`) and Python (`nvim-dap-python`) adapters. Keymaps under `<leader>d`.
   - `lsp.lua` — all `vim.lsp.enable()` calls. LSP tools are installed via mise, not mason.
   - `neotest.lua` — test runner with Python, Go and Rust adapters.
   - `snacks.lua` — picker, explorer, lazygit, indent, dashboard. Also declares `nvim-web-devicons` (used for file icons) and has an `LspAttach` autocmd for LSP navigation keymaps via Snacks picker.
@@ -38,6 +39,11 @@ Config is split across `init.lua` and `plugin/` directory. Neovim auto-sources a
 - Test discovery needs treesitter parsers for `python`, `go` and `rust` — they are in the `install()` list in `plugin/treesitter.lua`.
 - Coverage is nvim-coverage, which only *parses* a report; it never runs tests. Go works end to end because `plugin/neotest.lua` passes `-coverprofile=coverage.out`. Python needs a `.coverage` file and the `coverage` CLI in the active venv. Rust needs `grcov` (installed via mise) plus an instrumented test run — see README.
 - nvim-coverage treats any stderr output from its coverage command as fatal and loads nothing. If a report silently fails to appear, append `2>/dev/null` to that language's `coverage_command`.
+- Debugging is nvim-dap (`<leader>d`). **Rust is the second exception to the one-file-per-plugin rule**: rustaceanvim owns its own DAP setup, so the codelldb adapter goes in `vim.g.rustaceanvim.dap.adapter` in `plugin/00-rustaceanvim.lua`, not in `plugin/dap.lua`. Rust sessions start from `<leader>dR` (`:RustLsp debuggables`), which is buffer-local to Rust buffers.
+- Debug adapters come from the system, not mason, and are resolved at runtime so a missing one only breaks its own language. codelldb is Homebrew's; `plugin/00-rustaceanvim.lua` derives both the binary and the matching `liblldb.{dylib,so}` from `vim.fn.resolve(vim.fn.exepath("codelldb"))` — the `bin/` symlink leads to the versioned prefix that also holds `libexec/lldb/`. Never hardcode either path. Go needs `dlv` on PATH; Python needs `debugpy` installed **once globally** (`mise use -g pipx:debugpy`), not per project venv.
+- **The argument to `require("dap-python").setup()` selects the interpreter for the *adapter* process, not the debuggee.** That is why `"debugpy-adapter"` (the console script the pipx install puts on PATH) is correct there — `nvim-dap-python` special-cases that basename and execs the shim directly instead of `<python> -m debugpy.adapter`. Passing a project venv python there is a category error: it works, but it constrains nothing about how your code runs.
+- The debuggee interpreter is `config.pythonPath`, filled in by `enrich_config` **at session start** — `$VIRTUAL_ENV` → `$CONDA_PREFIX` → the `resolve_python` hook → walking up for `venv`/`.venv`/`env`/`.env`. Only debugpy is injected into it via a single `sys.path` entry, so the adapter's site-packages never reaches the debuggee and a global debugpy on one Python version debugs a project on another. If none of those match (Poetry/PDM venvs out of tree), `pythonPath` is nil and debugpy silently falls back to the adapter's own interpreter — imports then fail in a way that looks like a broken venv rather than a missing setting. Fix with `require("dap-python").resolve_python`.
+- `<leader>td` debugs the nearest test by passing `strategy = "dap"` to neotest. Go additionally needs `dap_go_enabled = true` on the `neotest-golang` adapter (set in `plugin/neotest.lua`); Python and Rust route through their adapters without extra configuration.
 
 ## Documentation
 
