@@ -10,7 +10,7 @@ Personal Neovim configuration using the built-in `vim.pack` package manager.
 - [lazygit](https://github.com/jesseduffield/lazygit) (optional, for git UI)
 - [fzf](https://github.com/junegunn/fzf) (for fuzzy finding)
 - `trash` or `gio` (optional, so explorer deletes go to the system trash instead of being permanent)
-- `grcov` (optional, for Rust coverage: `mise use -g cargo:grcov`)
+- `cargo-llvm-cov` (optional, for Rust coverage: `cargo install cargo-llvm-cov`) plus the `llvm-tools` component (`rustup component add llvm-tools-preview`)
 - Debug adapters (optional, per language — see [Debugging](#debugging)): `codelldb` for Rust, `dlv` for Go, `debugpy` for Python (installed once globally, not per project)
 
 ## Usage
@@ -172,7 +172,8 @@ Leader key: `Space`
 | `<leader>td` | Debug nearest test (via nvim-dap) |
 | `<leader>tc` | Toggle coverage signs |
 | `<leader>tC` | Coverage summary |
-| `<leader>tL` | Load coverage report |
+| `<leader>tL` | Load coverage report (Rust: load the existing lcov) |
+| `<leader>tR` | Rust coverage — run `cargo llvm-cov` and load it (Rust buffers only) |
 
 Adapters: `neotest-python` (infers the interpreter from a local venv / Pipenv / Poetry config, uses pytest when available), `neotest-golang`, and rustaceanvim's bundled adapter (discovers tests via rust-analyzer runnables, runs `cargo test` — or `cargo nextest run` if `cargo-nextest` happens to be installed).
 
@@ -180,7 +181,7 @@ Test discovery needs the `python`, `go` and `rust` treesitter parsers, which `pl
 
 ### Generating coverage reports
 
-nvim-coverage only *parses* a report — it never runs your tests. Produce one first, then `<leader>tL`:
+For Go and Python, nvim-coverage only *parses* a report — it never runs your tests. Produce one first, then `<leader>tL`:
 
 ```sh
 # Go — neotest already passes -coverprofile, so any <leader>t run is enough.
@@ -188,12 +189,27 @@ go test -coverprofile=coverage.out ./...
 
 # Python — needs the `coverage` CLI in the active venv.
 coverage run -m pytest
-
-# Rust — needs grcov (mise use -g cargo:grcov) and an instrumented run.
-RUSTFLAGS="-C instrument-coverage" LLVM_PROFILE_FILE="target/coverage/%p-%m.profraw" cargo test
 ```
 
-If a report silently fails to load, it is usually because the coverage command wrote to stderr — nvim-coverage treats *any* stderr output as fatal. Appending `2>/dev/null` to that language's `coverage_command` in `plugin/coverage.lua` works around it.
+**Rust is different: `<leader>tR` does the whole job.** It shells out to `cargo llvm-cov`, which
+compiles the crate instrumented, runs the tests, merges the raw profiles and writes
+`target/llvm-cov/lcov.info` — then loads that through nvim-coverage's generic lcov reader. Once a
+report exists, `<leader>tL` reloads it without re-running the suite.
+
+Rust cannot follow the Go pattern of having neotest drop a profile on every test run. The Rust
+adapter is rustaceanvim's, which builds its command from rust-analyzer runnables and takes no user
+args or env, and rust-analyzer has no `runnables.extraEnv` setting — only `cargo.extraEnv` and
+`check.extraEnv`, which govern rust-analyzer's *own* cargo calls. So `RUSTFLAGS=-C
+instrument-coverage` cannot be injected into a `<leader>t` run at all, which is why the report needs
+its own command. `cargo llvm-cov` builds into its own `target/llvm-cov-target`, so it never
+invalidates the normal build fingerprint.
+
+By default the run uses the crate's default features. Add `--all-features` to `rust_args` in
+`plugin/coverage.lua` to match the rust-analyzer setting from
+[Feature-gated Rust code](#feature-gated-rust-code) — it is left off because, unlike the editor, a
+coverage run has to actually build and link, and crates with mutually exclusive features cannot.
+
+If a Go or Python report silently fails to load, it is usually because the coverage command wrote to stderr — nvim-coverage treats *any* stderr output as fatal. Appending `2>/dev/null` to that language's `coverage_command` in `plugin/coverage.lua` works around it. (The Rust path sidesteps this by keying off the exit code instead: `cargo llvm-cov` always writes to stderr, even on a clean run.)
 
 ## Debugging
 
